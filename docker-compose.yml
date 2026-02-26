@@ -1,0 +1,94 @@
+services:
+  php:
+    container_name: ninacare-php
+    build:
+      context: .
+      dockerfile: ./docker/php/Dockerfile
+    volumes:
+      - .:/var/www/ninacare
+    working_dir: /var/www/ninacare
+    depends_on:
+      - mysql
+    restart: unless-stopped
+    networks:
+      - ninacare-net
+    healthcheck:
+      test: ["CMD", "php-fpm", "-t"]
+      interval: 20s
+      timeout: 20s
+      retries: 20
+      start_period: 15s
+
+  reverb:
+    container_name: ninacare-websocket
+    build:
+      context: .
+      dockerfile: ./docker/reverb/Dockerfile
+    working_dir: /var/www/ninacare
+    ports:
+      - 8080:8080
+    volumes:
+      - .:/var/www/ninacare
+    networks:
+      - ninacare-net
+    restart: unless-stopped
+    depends_on:
+      php:
+        condition: service_healthy
+
+  nginx:
+    container_name: ninacare-nginx
+    build:
+      context: .
+      dockerfile: ./docker/nginx/Dockerfile
+    ports:
+      - 8000:80
+    volumes:
+      - .:/var/www/ninacare
+    restart: unless-stopped
+    depends_on:
+      php:
+        condition: service_healthy
+    networks:
+      - ninacare-net
+
+  node:
+    image: node:20
+    working_dir: /var/www/ninacare
+    container_name: ninacare-node
+    command: ["sh", "-c", "npm install && npm run dev"]
+    ports:
+      - 5173:5173
+    volumes:
+      - .:/var/www/ninacare
+    networks:
+      - ninacare-net
+    depends_on:
+      php:
+        condition: service_healthy
+
+  mysql:
+    container_name: ninacare-mysql
+    image: mysql:8.0
+    volumes:
+      - ninacare-data:/var/lib/mysql
+    networks:
+      - ninacare-net
+    restart: unless-stopped
+    ports:
+      - 3306:3306
+    environment:
+      - MYSQL_DATABASE=${DB_DATABASE}
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD}
+      - MYSQL_PASSWORD=${DB_PASSWORD}
+      - MYSQL_USER=${DB_USERNAME}
+
+volumes:
+  ninacare-data:
+    name: ninacare-data
+    driver: local
+
+networks:
+  ninacare-net:
+    name: ninacare-net
+    driver: bridge

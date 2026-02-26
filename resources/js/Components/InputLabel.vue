@@ -1,0 +1,27 @@
+<script setup>
+defineProps({
+    value: {
+        type: String,
+    },
+    for: {
+        type: String,
+    },
+    required: {
+        type: Boolean,
+        default: false,
+    },
+});
+</script>
+
+<template>
+    <label :for="for" class="block font-medium text-sm text-gray-700">
+        <span v-if="value">
+            {{ value }}
+            <span v-if="required" class="text-red-500">*</span>
+        </span>
+        <span v-else>
+            <slot />
+            <span v-if="required" class="text-red-500">*</span>
+        </span>
+    </label>
+</template>
